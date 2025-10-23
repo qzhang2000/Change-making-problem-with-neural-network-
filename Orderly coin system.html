@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orderly Coin System Checker (6 coins)</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a33;--muted:#9fb0d1;--text:#eef2ff;--accent:#6ea8fe;--danger:#ff7b7b}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(1200px 800px at 20% 0%,#0f1630,var(--bg));color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;min-height:100svh;display:grid;place-items:center;padding:24px}
+    .card{width:min(780px,100%);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(6px);padding:22px}
+    .title{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.2px;font-size:20px;margin:0 0 6px}
+    .title .chip{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--accent);color:#0b1020;font-weight:900}
+    p.desc{color:var(--muted);margin:0 0 16px}
+    .actions{display:flex;gap:12px;flex-wrap:wrap}
+    button.primary{background:var(--accent);color:#0b1020;border:0;padding:12px 16px;border-radius:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(110,168,254,.3)}
+    button.ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,.15);padding:12px 16px;border-radius:12px;cursor:pointer}
+    .result{margin-top:14px;padding:14px;border-radius:12px;background:var(--card);border:1px solid rgba(255,255,255,.08);display:none}
+    .result.show{display:block}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    dialog[open]{animation:pop .2s ease-out}
+    @keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+    dialog::backdrop{background:rgba(4,8,20,.55);backdrop-filter:blur(2px)}
+    dialog{border:1px solid rgba(255,255,255,.12);background:#0e1631;color:var(--text);border-radius:16px;padding:0;width:min(620px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+    .modal-head{padding:18px 20px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between}
+    .modal-body{padding:18px 20px;display:grid;gap:14px}
+    .modal-foot{padding:16px 20px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:10px;justify-content:flex-end}
+    .x{background:transparent;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+    .field{display:grid;gap:8px}
+    label{color:var(--muted);font-size:14px}
+    input[type="text"],input[type="number"]{background:#0a1128;color:var(--text);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:12px 14px;font-size:16px;width:100%}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .help{color:var(--muted);font-size:12px}
+    .err{color:var(--danger);font-size:13px;display:none}
+    .err.show{display:block}
+    .badge{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#0b1430}
+    .ok{border-color:rgba(110,254,160,.3);background:#072917}
+    .no{border-color:rgba(255,123,123,.35);background:#2a1010}
+    .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--text);border-radius:50%;display:inline-block;animation:spin .7s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="title"><span class="chip">¢</span> Orderly Coin System Checker</div>
+    <p class="desc">Enter a 6‑coin system <span class="mono">C=(1,c2,c3,c4,c5,c6)</span>. The popup validates and decides if <span class="mono">C</span> is <em>orderly</em> (greedy is always optimal) by checking the finite window <span class="mono">c3 &lt; v &lt; c5+c6</span>.</p>
+    <div class="actions">
+      <button class="primary" id="openBtn">Enter a system</button>
+      <button class="ghost" id="ex1">Example: (1, 3, 4, 6, 12, 24)</button>
+      <button class="ghost" id="ex2">Example: (1, 4, 6, 9, 20, 25)</button>
+    </div>
+    <div id="result" class="result mono"></div>
+  </div>
+
+  <dialog id="modal">
+    <form method="dialog" id="form">
+      <div class="modal-head">
+        <strong>Check a 6‑coin system</strong>
+        <button class="x" aria-label="Close" formnovalidate>×</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="coins">Enter coins as comma/space‑separated integers (must start with 1 and be strictly increasing)</label>
+          <input id="coins" name="coins" type="text" placeholder="e.g., 1, 3, 4, 6, 12, 24" />
+          <div class="help">Constraints: exactly 6 values, <span class="mono">c1=1</span>, strictly increasing, positive. For best responsiveness keep <span class="mono">c6</span> ≤ 10^5.</div>
+          <div id="err" class="err">Invalid input. Provide exactly 6 increasing integers starting with 1 (e.g., 1,3,4,6,12,24).</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="ghost" value="cancel">Cancel</button>
+        <button class="primary" id="computeBtn" value="default">Check</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const openBtn = document.getElementById('openBtn');
+    const ex1 = document.getElementById('ex1');
+    const ex2 = document.getElementById('ex2');
+    const modal = document.getElementById('modal');
+    const form = document.getElementById('form');
+    const coinsInput = document.getElementById('coins');
+    const err = document.getElementById('err');
+    const result = document.getElementById('result');
+    const computeBtn = document.getElementById('computeBtn');
+
+    openBtn.addEventListener('click', () => { err.classList.remove('show'); modal.showModal(); setTimeout(()=>coinsInput.focus(),60); });
+    ex1.addEventListener('click', () => runExample([1,3,4,6,12,24]));
+    ex2.addEventListener('click', () => runExample([1,4,6,9,20,25]));
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const C = parseCoins(coinsInput.value);
+      if (!C){ err.classList.add('show'); return; }
+      err.classList.remove('show');
+      computeAndDisplay(C, true);
+    });
+
+    function runExample(C){
+      coinsInput.value = C.join(', ');
+      computeAndDisplay(C, false);
+    }
+
+    function parseCoins(text){
+      const parts = text.split(/[^0-9]+/).filter(Boolean);
+      if (parts.length !== 6) return null;
+      const C = parts.map(s => parseInt(s, 10));
+      if (C.some(x => !Number.isFinite(x) || x<=0)) return null;
+      if (C[0] !== 1) return null;
+      for (let i=1;i<6;i++){ if (!(C[i] > C[i-1])) return null; }
+      return C;
+    }
+
+    async function computeAndDisplay(C, closeAfter){
+      const original = computeBtn.textContent;
+      computeBtn.disabled = true; computeBtn.innerHTML = '<span class="spinner"></span> Checking…';
+      try{
+        const t0 = performance.now();
+        const { orderly, vbad, scanned } = isOrderly6(C);
+        const ms = (performance.now() - t0).toFixed(1);
+        const status = orderly ? '<span class="badge ok">✓ orderly</span>' : '<span class="badge no">✗ not orderly</span>';
+        const vb = orderly ? '—' : vbad.toLocaleString();
+        result.innerHTML = `${status}\n\nC = [${C.join(', ')}]\n→ smallest counterexample: ${vb}\nscanned values: ${scanned.toLocaleString()}  •  time: ${ms} ms`;
+        result.classList.add('show');
+        if (closeAfter && modal.open) modal.close();
+      }catch(e){
+        alert('Error: '+e.message);
+      }finally{
+        computeBtn.disabled = false; computeBtn.textContent = original;
+      }
+    }
+
+    // -------- Core algorithms --------
+    function greedyCount(C, v){
+      let cnt=0, rem=v;
+      for (let i=C.length-1;i>=0;i--){
+        const c=C[i];
+        if (c <= rem){ const k = Math.floor(rem/c); cnt += k; rem -= k*c; }
+        if (rem===0) break;
+      }
+      return cnt;
+    }
+
+    function optimalCount(C, v){
+      const INF = 1e15;
+      const dp = new Int32Array(v+1);
+      for (let i=1;i<=v;i++) dp[i] = INF;
+      for (let i=1;i<=v;i++){
+        let best = dp[i];
+        for (let j=0;j<C.length;j++){
+          const c=C[j];
+          if (c<=i){ const cand = dp[i-c] + 1; if (cand < best) best = cand; }
+        }
+        dp[i] = best;
+      }
+      return dp[v];
+    }
+
+    function smallestCounterexample(C){
+      // guaranteed finite window for 6 coins: v in (c3, c5+c6)
+      const c3=C[2], c5=C[4], c6=C[5];
+      let low = c3 + 1;
+      let high = c5 + c6 - 1;
+      if (low > high) return 0;
+      for (let v=low; v<=high; v++){
+        const g = greedyCount(C, v);
+        const o = optimalCount(C, v);
+        if (g !== o) return v;
+      }
+      return 0;
+    }
+
+    function isOrderly6(C){
+      const c3=C[2], c5=C[4], c6=C[5];
+      const low = c3 + 1, high = c5 + c6 - 1;
+      const scanned = Math.max(0, high - low + 1);
+      const vbad = smallestCounterexample(C);
+      return { orderly: vbad===0, vbad, scanned };
+    }
+
+    // Auto-open on load
+    window.addEventListener('load', () => setTimeout(()=>{ if (!modal.open){ modal.showModal(); coinsInput.focus(); } }, 120));
+  </script>
+</body>
+</html>
